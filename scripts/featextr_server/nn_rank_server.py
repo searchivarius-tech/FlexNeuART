@@ -157,6 +157,9 @@ if __name__ == '__main__':
     parser.add_argument('--keep_case', action='store_true',
                         help='no lower-casing')
 
+    parser.add_argument('--multi_threaded', action='store_true',
+                        help='Allow concurrent scoring across client connections (may increase GPU memory use)')
+
     # parser.add_argument('--cand_score_weight', metavar='candidate provider score weight',
     #                     type=float, default=0.0,
     #                     help='a weight of the candidate generator score used to combine it with the model score.')
@@ -204,7 +207,7 @@ if __name__ == '__main__':
     print(f'Max query/document lengths: {all_max_query_len}/{all_max_doc_len}, keep case? {args.keep_case}')
 
 
-    multi_threaded = False  # if we set to True, we can often run out of CUDA memory.
+    multi_threaded = args.multi_threaded
     start_query_server(args.host, args.port, multi_threaded, RankQueryHandler(model_list=model_list,
                                                                               amp=args.amp,
                                                                               keep_case=args.keep_case,
