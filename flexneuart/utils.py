@@ -17,7 +17,6 @@
 """
     This file contains a number of miscellaneous helper functions.
 """
-import torch
 import random
 import numpy
 import sys
@@ -25,6 +24,8 @@ import sys
 
 def set_all_seeds(seed):
     """Just set the seed value for common packages including the standard random."""
+    import torch
+
     print(f'Setting the seed to {seed}')
     torch.manual_seed(seed)
     if torch.cuda.is_available():

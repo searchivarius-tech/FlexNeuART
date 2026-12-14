@@ -7,6 +7,7 @@
 # MIT License is compatible with Apache 2 license for the code in this repo.
 #
 from tqdm import tqdm
+from flexneuart.config import DATA_TYPE_DOC, DATA_TYPE_QUERY
 from flexneuart.io import open_with_default_enc, FileWrapper
 from flexneuart.io.qrels import QrelEntry, qrel_entry2_str
 
@@ -16,9 +17,6 @@ DATA_DOCS = 'data_docs.tsv'
 TRAIN_PAIRS = 'train_pairs.tsv'
 TEST_RUN = 'test_run.txt'
 QRELS = 'qrels.txt'
-
-DATA_TYPE_QUERY = 'query'
-DATA_TYPE_DOC = 'doc'
 
 def read_datafiles(file_names):
     """Read train and test files in CEDR format.

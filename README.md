@@ -40,9 +40,34 @@ Develop & maintain a (relatively) light-weight modular middleware useful primari
 * Python API to use retrievers and rankers as well as to access indexed data.
 
 
+## Installing from a checkout
+
+Building FlexNeuART from source requires **JDK 17 or newer** and Maven.
+From the repository root, check that Maven reports Java 17 or newer before
+starting the editable install.
+
+```sh
+mvn -v
+uv pip install -e .
+```
+
+The build compiles the Java code and packages the additional scripts. A build
+failure writes details to `build.log`. Run Python tests separately.
+
+On Intel macOS, use Python 3.11 or 3.12 and a package index that carries the
+`torch==2.2.2` macOS x86-64 wheel, such as PyPI. This wheel supports CPU execution.
+
+### Optional MGIZA build
+
+Install the **Boost C++ development libraries** before running
+`flexneuart_install_extra.sh` with `1` as the second argument to build MGIZA.
+On macOS with Homebrew, run `brew install boost`. Pass `0` as the second argument
+to skip MGIZA.
+
 ## Documentation
 
 * [Usage notebooks covering installation & most functionality (including experimentation and Python API demo)](demo/README.md)
+* Run the collection publisher from the destination directory you passed to `flexneuart_install_extra.sh`. The demos use `$HOME/flexneuart_scripts` as their example destination. See the [collection resource publishing and downloading guide](scripts/resources/README.md).
 * [Legacy notebooks for MS MARCO and Yahoo Answers](legacy_docs/README.md)
 * [Former life (as a knn4qa package), including acknowledgements and publications](legacy_docs/knn4qa.md)
 
@@ -55,6 +80,15 @@ The framework supports data in generic JSONL format. We provide conversion (and 
 * [Wikipedia DPR](scripts/data_convert/wikipedia_dpr/README.md) (Natural Questions, Trivia QA, SQuAD)
 * [Yahoo Answers](/scripts/data_convert/yahoo_answers)
 * [Cranfield](scripts/data_convert/cranfield/README.md) (a small toy collection)
+
+## FlexNeuART skills
+
+This repository includes Codex skills for common collection workflows.
+
+- Build or rebuild Lucene and forward indexes for selected document fields. [Indexing](.agents/skills/flexneuart-indexing/SKILL.md)
+- Prepare aligned bitext and train, filter, or verify an IBM Model 1 model with MGIZA. [Model 1 creation](.agents/skills/flexneuart-model1/SKILL.md)
+- Train a neural ranker on a CEDR export. [Neural model training](.agents/skills/flexneuart-train-neural-model/SKILL.md)
+- Scan a collection and draft a publishing spec for Hugging Face and Cloudflare R2. [Collection publishing spec](.agents/skills/flexneuart-collection-spec/SKILL.md)
 
 ## Acknowledgements
 

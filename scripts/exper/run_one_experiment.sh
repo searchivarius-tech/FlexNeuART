@@ -32,9 +32,7 @@ checkVarNonEmpty "DEFAULT_TEST_CAND_QTY_LIST"
 checkVarNonEmpty "SEP_DEBUG_LINE"
 checkVarNonEmpty "QUESTION_FILE_PREFIX"
 
-checkVarNonEmpty "FAKE_RUN_ID"
-
-runId=$FAKE_RUN_ID
+runId=$DEFAULT_RUN_ID
 
 numRandRestart=$DEFAULT_NUM_RAND_RESTART
 numTrees=$DEFAULT_NUM_TREES
@@ -106,6 +104,15 @@ while [ $# -ne 0 ] ; do
       trainOnly=1
       # option without an argument shift by 1
       shift 1
+    elif [ "$optName" = "-run_id" ] ; then
+      validateRunId "$2"
+      runId=$2
+      shift 2
+    elif [ "$optName" = "-h" -o "$optName" = "-help" ] ; then
+      echo "Usage: $0 <collection> <experiment directory> <test part> [options]"
+      echo "  -run_id ID   TREC run ID (default $DEFAULT_RUN_ID)"
+      echo "               The batch runner uses descriptor runId before its -run_id option."
+      exit 0
     else
       optValue="$2"
       opt="$1 $2"
@@ -130,9 +137,6 @@ while [ $# -ne 0 ] ; do
           ;;
         -num_rand_restart)
           numRandRestart=$optValue
-          ;;
-        -run_id)
-          runId=$optValue
           ;;
         -train_part)
           trainPart=$optValue
@@ -189,6 +193,9 @@ while [ $# -ne 0 ] ; do
     shift 1
   fi
 done
+
+# Commons CLI strips the outer quotes and treats the contents as an option value.
+javaRunId="\"$runId\""
 
 collect=${posArgs[0]}
 if [ "$collect" = "" ] ; then
@@ -421,7 +428,7 @@ if [ "$testOnly" = "0" ] ; then
     NO_MAX=1
     setJavaMem 1 16 $NO_MAX
     GenFeaturesAppMultThread -u "$candProvURI" -cand_prov "$candProvType" \
-                                    -run_id "$runId" \
+                                    -run_id "$javaRunId" \
                                     -query_file_pref "$inputDataDir/$trainPart/$QUESTION_FILE_PREFIX" \
                                     -qrel_file "$inputDataDir/$trainPart/$QREL_FILE" \
                                     -n "$trainCandQty" \
@@ -470,7 +477,7 @@ QueryAppMultThread \
     -u "$candProvURI" -cand_prov "$candProvType" \
     -query_file_pref "$inputDataDir/$testPart/$QUESTION_FILE_PREFIX" \
     -n "$testCandQtyList" \
-    -run_id "$runId" \
+    -run_id "$javaRunId" \
     -o "$trecRunDir/run"  -save_stat_file "$statFile" \
     $commonAddParams \
     $maxFinalRerankQtyParam \

@@ -6,14 +6,17 @@ from tqdm import tqdm
 from flexneuart.models.train.batching import BatchingValidationGroupByQuery, BatchObject
 
 from flexneuart.models.train.amp import *
-from flexneuart.config import DEVICE_CPU, TQDM_FILE
+from flexneuart.config import TQDM_FILE
 
 
 def clean_memory(device_name):
     gc.collect()
-    if device_name != DEVICE_CPU:
+    device_type = torch.device(device_name).type
+    if device_type == 'cuda':
         with torch.cuda.device(device_name):
             torch.cuda.empty_cache()
+    elif device_type == 'mps':
+        torch.mps.empty_cache()
 
 
 def run_model(model,

@@ -45,6 +45,7 @@ testCandQtyList=$DEFAULT_TEST_CAND_QTY_LIST
 debugPrint="0"
 globalParams=""
 defaultModelFinal=""
+defaultRunId="$DEFAULT_RUN_ID"
 
 useSeparateShell=1
 parallelExperQty=1
@@ -61,7 +62,7 @@ function usage {
   msg=$1
   echo $msg
   cat <<EOF
-Usage: <collection> <feature desc. file relative to collection root> [additional options]
+Usage: <collection> <absolute or collection-relative feature description file> [additional options]
 Additional options:
   -max_num_query_test     max. # of test queries
   -test_part              default test set, e.g., $DEV1_SUBDIR (can be redefined in the experimental config)
@@ -74,6 +75,8 @@ Additional options:
   -metric_type            evaluation metric (default $metricType)
   -add_exper_subdir       additional experimental sub-directory
   -skip_eval              skip/disable evaluation, just produce TREC runs
+  -run_id ID              default TREC run ID for this batch (fallback $DEFAULT_RUN_ID)
+                          an experiment descriptor's runId takes precedence
   -max_num_query_train    max. # of training queries
   -num_cpu_cores          # of available CPU cores
   -thread_qty             # of threads
@@ -116,6 +119,10 @@ while [ $# -ne 0 ] ; do
       clean="1"
       # option without an argument shift by 1
       shift 1
+    elif [ "$optName" = "-run_id" ] ; then
+      validateRunId "$2"
+      defaultRunId=$2
+      shift 2
     elif [ "$optName" = "-no_separate_shell" ] ; then
       useSeparateShell=0
       # option without an argument shift by 1
@@ -183,7 +190,7 @@ while [ $# -ne 0 ] ; do
       esac
     fi
   else
-    posArgs=(${posArgs[*]} $1)
+    posArgs+=("$1")
     shift 1
   fi
 done
@@ -200,7 +207,7 @@ collectSubdir="$COLLECT_ROOT/$collect"
 
 featDescFile=${posArgs[1]}
 if [ "$featDescFile" = "" ] ; then
-  usage "Specify a feature description file *RELATIVE* to $collectSubdir (2d arg)"
+  usage "Specify an absolute feature description file or a path relative to $collectSubdir (2d arg)"
   exit 1
 fi
 
@@ -225,7 +232,10 @@ echo "The number of threads:        $threadQty"
 
 
 checkVarNonEmpty "featDescFile"
-experDescPath=$collectSubdir/$featDescFile
+case "$featDescFile" in
+  /*) experDescPath="$featDescFile" ;;
+  *)  experDescPath="$collectSubdir/$featDescFile" ;;
+esac
 if [ ! -f "$experDescPath" ] ; then
   echo "Not a file '$experDescPath'"
   exit 1
@@ -243,7 +253,8 @@ echo "Number of threads in feature extractors/query applications: $threadQty"
 
 echo "$SEP_DEBUG_LINE"
 
-tmpConf=`mktemp`
+tmpConf=$(mktemp) || exit 1
+trap 'rm -f -- "$tmpConf"' EXIT
 
 # Mapping between JSON field names and corresponding script parameters
 jsonParamMap=(
@@ -252,9 +263,6 @@ jsonParamMap=(
   cand_prov_add_conf  candProvAddConf   # optional additional config
   cand_prov_uri       candProvURI       # candidate provider file location or IP address
   cand_prov_qty       candProvQty       # number of candidates
-  # TREC run id
-  run_id runId
-
   # Feaure extractor configuration files
   extr_type_final     extrTypeFinal    # an optional final re-ranker config
   extr_type_interm    extrTypeInterm   # an optional intermediate re-ranker config
@@ -281,7 +289,7 @@ for ((ivar=1;;++ivar)) ; do
     exit 1
   fi
 
-  if [ "stat" = "#ERR" ] ; then
+  if [ "$stat" = "#ERR" ] ; then
     echo "Failed to get entry $ivar from experiment config $experDescPath"
     exit 1
   elif [ "$stat" = "#END" ] ; then # out of range
@@ -291,6 +299,10 @@ for ((ivar=1;;++ivar)) ; do
     echo "Parsed experiment parameters:"
     cat "$tmpConf"
     echo "========================================"
+
+    runId=$("$currDir/grep_file_for_val.py" "$tmpConf" runId) || exit 1
+    runId=${runId:-$defaultRunId}
+    validateRunId "$runId"
 
     testPart=`$currDir/grep_file_for_val.py "$tmpConf" $TEST_PART_PARAM`
     trainPart=`$currDir/grep_file_for_val.py "$tmpConf" $TRAIN_PART_PARAM`
@@ -351,7 +363,7 @@ for ((ivar=1;;++ivar)) ; do
         # files at the root file-system directory
         if [ "$experDirBase" != "" ] ; then
           echo "Cleaning the experimental directory: $experDirBase"
-          rm -rf $experDirBase/*
+          rm -rf -- "$experDirBase"/*
         else
           echo "Bug: empty experDirBase here!"
           exit 1
@@ -398,19 +410,21 @@ for ((ivar=1;;++ivar)) ; do
       exit 1
     fi
 
-# Don't quote $globalParams or any other "*Param*
-  cmd=`cat <<EOF
+    # Expand the run ID from the child shell's arguments so its contents stay literal.
+    # Don't quote $globalParams or any other "*Param*".
+    cmd=$(cat <<EOF
         ./exper/run_one_experiment.sh \
             "$collect" \
             "$experDirBaseRelative" \
             "$testPart" \
             -train_part $trainPart \
+            -run_id "\$1" \
             $globalParams $singleConfParams
 EOF
-`
+)
     logFileName="$experDirBase/exper.log"
     if [ "$useSeparateShell" = "1" ] ; then
-      bash -c "$cmd"  &> "$logFileName" &
+      bash -c "$cmd" run_one_experiment "$runId" &> "$logFileName" &
 
       pid=$!
       childPIDs+=($pid)
@@ -421,7 +435,7 @@ EOF
       echo "Starting a process, working dir: $experDirBase"
       #echo "Command run: $cmd"
       echo "Process log file: $logFileName"
-      bash -c "$cmd"  2>&1 | tee "$logFileName"
+      bash -c "$cmd" run_one_experiment "$runId" 2>&1 | tee "$logFileName"
       checkPipe
     fi
     nRunning=$(($nRunning+1))
@@ -442,7 +456,6 @@ if [ "$nfail" -gt "0" ] ; then
   echo "Check the log in working directories!!!"
 fi
 echo "$SEP_DEBUG_LINE"
-rm "$tmpConf"
 if [ "$nfail" -gt "0" ] ; then
   exit 1
 fi

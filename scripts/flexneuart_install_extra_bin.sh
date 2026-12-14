@@ -22,13 +22,18 @@ cd $curr_dir/trec_eval
 make
 
 if [ "$withGiza" = "1" ] ; then
-  pip install cmake
+  if command -v uv >/dev/null 2>&1 ; then
+    uv pip install --python "$(command -v python)" cmake
+  else
+    python -m pip install cmake
+  fi
 
   cd $curr_dir
   rm -rf mgiza
   git clone https://github.com/moses-smt/mgiza.git
   cd mgiza/mgizapp
-  cmake .
+  # MGIZA declares CMake policies older than the minimum supported by CMake 4.
+  cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 .
   make -j 4
   make install
 fi

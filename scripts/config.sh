@@ -86,7 +86,7 @@ DEFAULT_NUM_TREES=100
 # QREL file name
 QREL_FILE="qrels.txt"
 # The default run id for TREC-like run files
-FAKE_RUN_ID="fake_run"
+DEFAULT_RUN_ID="default_run_id"
 
 # This value should match Lucene's query field
 DEFAULT_QUERY_FIELD_NAME=text

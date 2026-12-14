@@ -67,7 +67,8 @@ public class Const {
   
   public static final int PROGRESS_REPORT_QTY = 100000;
   
-  public static final String FAKE_RUN_ID = "fake_run";
+  public static final String DEFAULT_RUN_ID = "default_run_id";
+  public static final String FAKE_RUN_ID = DEFAULT_RUN_ID;
 
   
   public static final int MAX_RELEV_GRADE = 4;

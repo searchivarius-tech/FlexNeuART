@@ -2,14 +2,16 @@
 import argparse
 import json
 
+from flexneuart import config as cfg
 import flexneuart.io.train_data
-from flexneuart.io.json import read_json, save_json
 from flexneuart.io.qrels import read_qrels_dict
 from flexneuart.io.runs import read_run_dict
 
-from batching import TrainSamplerFixedChunkSizeUnique
+if __package__:
+    from .triplets import iter_triplets
+else:
+    from triplets import iter_triplets
 
-from tqdm import tqdm
 
 def main_cli():
     parser = argparse.ArgumentParser('Convert CEDR format to sentence bert triplets')
@@ -33,7 +35,12 @@ def main_cli():
     parser.add_argument('--valid_run', metavar='validation file', help='validation file',
                         type=str, required=True)
 
+    parser.add_argument('--epochs', type=int, default=1, help='Number of sampling passes')
+    parser.add_argument('--seed', type=int, help='Random seed for reproducible triplets')
     args = parser.parse_args()
+
+    if args.epochs < 1 or args.neg_qty_per_query < 1:
+        parser.error('Epochs and negatives per query must be positive')
 
     queries, docs = flexneuart.io.train_data.read_datafiles(args.datafiles)
 
@@ -44,44 +51,13 @@ def main_cli():
 
     valid_run = read_run_dict(args.valid_run)
     
-    expected_num_train_pairs = 0
-    for query_id in train_pairs_all.keys():
-        expected_num_train_pairs += len(train_pairs_all[query_id].keys())
-
-    train_sampler = TrainSamplerFixedChunkSizeUnique(train_pairs=train_pairs_all,
-                                               neg_qty_per_query=args.neg_qty_per_query,
-                                               qrels=qrels,
-                                               epoch_repeat_qty=1,
-                                               do_shuffle=False)
-
-    iterator = iter(train_sampler)
-
-    train_triplets = []
-    while True:
-        try:
-            group = next(iterator)
-
-            # for each query club the positive doc id with a negative doc id
-            qid = group.qid
-            pos_id = group.pos_id
-            neg_ids = group.neg_ids
-
-            for neg_id in neg_ids:
-                train_triplets.append((qid, pos_id, neg_id))
-        except StopIteration:
-            break
-
     triplet_id_file_path = args.output_dir + "/train_triplets_id.jsonl"
-    with open(triplet_id_file_path, 'w') as triplet_ids_file:
-        for qid, pos_id, neg_id in train_triplets:
-            d = {'qid': qid, 'positive_docid': pos_id, 'negative_doc_id': neg_id}
-            triplet_ids_file.write(json.dumps(d) + '\n')
-    
     triplet_file_path = args.output_dir + "/train_triplets.jsonl"
-    with open(triplet_file_path, 'w') as triplet_file:
-        for qid, pos_id, neg_id in train_triplets:
-            d = {'anchor': queries[qid], 'positive': docs[pos_id], 'negative': docs[neg_id]}
-            triplet_file.write(json.dumps(d) + '\n')
+    with open(triplet_id_file_path, 'w') as id_file, open(triplet_file_path, 'w') as text_file:
+        for ids, texts in iter_triplets(queries, docs, qrels, train_pairs_all,
+                                       args.epochs, args.neg_qty_per_query, args.seed):
+            id_file.write(json.dumps(ids) + '\n')
+            text_file.write(json.dumps(texts) + '\n')
 
     eval_file_path = args.output_dir + "/eval.json"
     with open(eval_file_path, 'w') as eval_file:
@@ -99,7 +75,8 @@ def main_cli():
                     negative.append(docs[did])
             pos_query_qty += has_pos
 
-            d = {'query': queries[qid], 'positive': positive, 'negative': negative}
+            d = {cfg.SBERT_EVAL_QUERY_FIELD: queries[qid],
+                 cfg.SBERT_POSITIVE_FIELD: positive, cfg.SBERT_NEGATIVE_FIELD: negative}
             eval_file.write(json.dumps(d) + '\n')
 
     print('Successfully wrote triplet ids file at ', triplet_id_file_path)

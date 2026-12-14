@@ -150,7 +150,8 @@ class TrainSamplerFixedChunkSizeUnique:
                      neg_qty_per_query:int,
                      qrels:dict,
                      epoch_repeat_qty:int = 1,
-                     do_shuffle: bool = True
+                     do_shuffle: bool = True,
+                     rng=None
                  ):
         """Constructor.
 
@@ -162,6 +163,7 @@ class TrainSamplerFixedChunkSizeUnique:
         :param epoch_repeat_qty:    a number of times we should repeat/replicate each epoch
         :param do_shuffle:          true to shuffle training queries
         """
+        self.rng = np.random if rng is None else rng
         self.neg_qty_per_query = neg_qty_per_query
 
         self.qids = list(train_pairs.keys())
@@ -172,7 +174,7 @@ class TrainSamplerFixedChunkSizeUnique:
         self.train_pairs = train_pairs
         self.do_shuffle = do_shuffle
         if self.do_shuffle:
-            np.random.shuffle(self.qids)
+            self.rng.shuffle(self.qids)
 
         self.qnum = -1
         self.positive_docs_seen = {} # {qid : set(pos_docs_id,...)}
@@ -198,7 +200,7 @@ class TrainSamplerFixedChunkSizeUnique:
                 self.positive_docs_seen = {}
                 self.negative_docs_seen = {}
                 if self.do_shuffle:
-                    np.random.shuffle(self.qids)
+                    self.rng.shuffle(self.qids)
 
             self.step += 1
             qid = self.qids[self.qnum]
@@ -214,7 +216,7 @@ class TrainSamplerFixedChunkSizeUnique:
             pos_id = None
 
             while(pos_id is None or pos_id in self.positive_docs_seen[qid]):
-                pos_id = np.random.choice(pos_ids, size=1)[0]
+                pos_id = self.rng.choice(pos_ids, size=1)[0]
 
             self.positive_docs_seen[qid].add(pos_id)
 
@@ -229,7 +231,7 @@ class TrainSamplerFixedChunkSizeUnique:
             if all_neg_qty < 1:
                 continue
             if all_neg_qty >= self.neg_qty_per_query:
-                neg_id_arr = list(np.random.choice(all_neg_id_arr,
+                neg_id_arr = list(self.rng.choice(all_neg_id_arr,
                                                   size=self.neg_qty_per_query,
                                                   replace=False))
             else:
@@ -237,7 +239,7 @@ class TrainSamplerFixedChunkSizeUnique:
                 # If we don't have enough negatives, it's best to use all of them
                 # deterministically and a few missing randomly. If we just sample
                 # with replacement, there will be unnecessarily missing items.
-                neg_id_arr = all_neg_id_arr + list(np.random.choice(all_neg_id_arr,
+                neg_id_arr = all_neg_id_arr + list(self.rng.choice(all_neg_id_arr,
                                                   size=self.neg_qty_per_query - all_neg_qty,
                                                   replace=True))
             for neg_id in neg_id_arr:

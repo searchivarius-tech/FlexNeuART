@@ -155,7 +155,7 @@ class ExportTrainCEDR extends ExportTrainNegSampleWithoutScoresBase {
       if (isTestQuery) {
         EvalUtils.saveTrecOneEntry(mTestRun, 
                                    queryId, docId, 
-                                   pos, score, Const.FAKE_RUN_ID); 
+                                   pos, score, Const.DEFAULT_RUN_ID);
       } else {
         mQueryDocTrainPairs.write(queryId + "\t" + docId + Const.NL);
       }

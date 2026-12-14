@@ -46,9 +46,8 @@ import ciir.umass.edu.learning.RankerFactory;
  * to allow for this.
  * 
  * <p>The resource manager accepts an (optional) top-level directory which can be used to
- * address all file-system resources. It does not network resources (TCP/IP addresses
- * of the external extractors and candidate providers). One can always use full resources
- * paths by setting this root directory to null or an empty string.
+ * resolve relative file-system resources. Absolute paths are used directly. Network
+ * addresses of external extractors and candidate providers are passed through unchanged.
  * </p>
  * 
  */
@@ -87,16 +86,17 @@ public class ResourceManager {
     logger.info("Resource manager initialization. Resource root:" + mResourceRootDir);
   }
   
-  /*
-   * Both Java and Python path concatenation rules are rather weird, but they seem to be
-   * consistent in their weirdness. So we are using a standard concatentation function here.
-   * For example, one quirk is that if you start p2 with a slash, e.g., '/path', p1
-   * is going to be ignored completely.
-   */
   private String concat(String p1, String p2) {
     return FilenameUtils.concat(p1, p2);
   }
-  
+
+  private String resolveUnder(String subdir, String path) {
+    if (new File(path).isAbsolute()) {
+      return concat(mResourceRootDir, path);
+    }
+    return concat(mResourceRootDir, subdir + FS + path);
+  }
+
   /**
    * Create an array of candidate providers. If the provider is thread-safe,
    * only one object will be created.
@@ -199,7 +199,7 @@ public class ResourceManager {
   }
   
   public EmbeddingReaderAndRecoder getWordEmbed(String fieldName, String fileName) throws Exception {
-    if (mEmbedRootDir == null)
+    if (mEmbedRootDir == null && !new File(fileName).isAbsolute())
       throw new Exception("There is no work embedding root directory, likely, you need to specify " + 
           CommonParams.EMBED_ROOT_DIR_PARAM + " in the calling app");
     // Synchronize all resource allocation on the class reference to avoid race conditions AND dead locks
@@ -209,7 +209,7 @@ public class ResourceManager {
         ForwardIndex fwdIndx = getFwdIndex(fieldName);
         ForwardIndexBasedFilterAndRecoder filterAndRecoder = new ForwardIndexBasedFilterAndRecoder(fwdIndx);
         mWordEmbeds.put(embedKey, 
-            new EmbeddingReaderAndRecoder(concat(mResourceRootDir, mEmbedRootDir + FS + fileName), filterAndRecoder));
+            new EmbeddingReaderAndRecoder(resolveUnder(mEmbedRootDir, fileName), filterAndRecoder));
       }
       return mWordEmbeds.get(embedKey);
     }
@@ -235,7 +235,7 @@ public class ResourceManager {
                                   String model1FilePref, boolean flipTranTable, 
                                   int gizaIterQty, 
                                   float probSelfTran, float minProb) throws Exception {
-    if (mModel1RootDir == null)
+    if (mModel1RootDir == null && !new File(model1FilePref).isAbsolute())
       throw new Exception("There is no giza files directory, likely, you need to specify " + 
           CommonParams.MODEL1_ROOT_DIR_PARAM + " in the calling app");
     // Synchronize all resource allocation on the class reference to avoid race conditions AND dead locks
@@ -247,7 +247,7 @@ public class ResourceManager {
         ForwardIndexBasedFilterAndRecoder filterAndRecoder = new ForwardIndexBasedFilterAndRecoder(fwdIndx);
         
         
-        String prefix = concat(mResourceRootDir, mModel1RootDir + FS + model1FilePref + FS);
+        String prefix = resolveUnder(mModel1RootDir, model1FilePref + FS);
         GizaVocabularyReader answVoc  = new GizaVocabularyReader(prefix + "source.vcb", filterAndRecoder);
         GizaVocabularyReader questVoc = new GizaVocabularyReader(prefix + "target.vcb", filterAndRecoder);
     

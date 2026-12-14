@@ -24,6 +24,13 @@ QUESTION_FILE_BIN="${QUESTION_FILE_PREFIX}.bin"
 
 SAMPLE_COLLECT_ARG="collection sub-directory, e.g., msmarco_pass"
 
+function validateRunId {
+  if [[ -z "$1" || "$1" = *[[:space:]]* ]] ; then
+    echo "Option -run_id requires a non-empty ID without whitespace." >&2
+    exit 1
+  fi
+}
+
 function check_has_azcopy() {
   azcopy --help &>/dev/null || { echo "Please, install Microsoft azcopy (Azure copying tool), no auth is needed!" ; exit 1 ; }
 }

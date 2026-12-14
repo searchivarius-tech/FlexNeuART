@@ -65,6 +65,28 @@ ANSWER_FILE_JSONL_GZ = f'{ANSWER_FILE_JSON}.gz' # We'd like to keep it compresse
 
 DOCID_FIELD = 'DOCNO'
 
+# Serialized field names for portable collection resources.
+QUERY_ID_FIELD = 'query_id'
+DOC_ID_FIELD = 'doc_id'
+ITERATION_FIELD = 'iteration'
+RANK_FIELD = 'rank'
+SCORE_FIELD = 'score'
+RELEVANCE_FIELD = 'relevance'
+TAG_FIELD = 'tag'
+TRAINING_TYPE_FIELD = 'type'
+TRAINING_ID_FIELD = 'id'
+DATA_TYPE_QUERY = 'query'
+DATA_TYPE_DOC = 'doc'
+
+# SentenceBERT converter output fields (including the legacy ID sidecar).
+SBERT_QUERY_ID_FIELD = 'qid'
+SBERT_POSITIVE_DOC_ID_FIELD = 'positive_docid'
+SBERT_NEGATIVE_DOC_ID_FIELD = 'negative_doc_id'
+SBERT_ANCHOR_FIELD = 'anchor'
+SBERT_POSITIVE_FIELD = 'positive'
+SBERT_NEGATIVE_FIELD = 'negative'
+SBERT_EVAL_QUERY_FIELD = 'query'
+
 TEXT_FIELD_NAME = 'text'
 TEXT_STEMMED_FIELD_NAME = 'text_stems'
 TEXT_UNLEMM_FIELD_NAME = 'text_unlemm'
@@ -79,7 +101,15 @@ ANSWER_LIST_FIELD_NAME = 'answer_list'
 # We don't really use it yet
 DEFAULT_ENCODING = 'utf-8'
 
+# Collection publishing defaults
+DEFAULT_REGISTRY_URL = "git@github.com:searchivarius-tech/FlexNeuART-registry.git"
+DEFAULT_R2_ENDPOINT = "https://361b56e622a4eab97e3e763cb1ba206b.r2.cloudflarestorage.com"
+DEFAULT_R2_BUCKET = "searchivarius-tech"
+DEFAULT_R2_PUBLIC_BASE_URL = "https://pub-b634586b6a4b40f8a7157b208dffd5f7.r2.dev"
+
 # bitext naming conventions
+BITEXT_QUESTION_FIELD = 'question'
+BITEXT_ANSWER_FIELD = 'answer'
 BITEXT_QUESTION_PREFIX = 'question_'
 BITEXT_ANSWER_PREFIX = 'answer_'
 

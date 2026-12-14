@@ -133,7 +133,17 @@ MAX_FERTILITY=9
                           "$GIZA_ITER_QTY"
 
 pushd "$full_target_dir/${field}.orig"
-rm `ls *|grep -v output.t1.${GIZA_ITER_QTY}|grep -v source.vcb|grep -v target.vcb|grep -v output.gizacfg|grep -v output.perp|grep -v output.Decoder.config`
+# Use the filenames directly so ls formatting cannot affect cleanup.
+for artifact in *; do
+  case "$artifact" in
+    "output.t1.${GIZA_ITER_QTY}"|source.vcb|target.vcb|output.gizacfg|output.perp|output.Decoder.config)
+      continue
+      ;;
+  esac
+  if [[ -f "$artifact" || -L "$artifact" ]]; then
+    rm -- "$artifact"
+  fi
+done
 popd
 
 rm -f "$target_dir/source" "$target_dir/target"

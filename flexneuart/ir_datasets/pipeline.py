@@ -30,7 +30,7 @@ from copy import copy
 
 import ir_datasets
 
-from flexneuart.config import DOCID_FIELD
+from flexneuart.config import DOC_ID_FIELD, DOCID_FIELD, QUERY_ID_FIELD
 from flexneuart.ir_datasets import proc_pipeline_registry
 from flexneuart.io.json import get_val_err_msg_miss
 
@@ -94,7 +94,7 @@ class Pipeline:
         """
         self.dataset_name = dataset_name
         self.is_query = is_query
-        add_attributes = ['query_id'] if is_query else ['doc_id']
+        add_attributes = [QUERY_ID_FIELD] if is_query else [DOC_ID_FIELD]
         self.src_attributes = src_attributes + add_attributes
         self.stage_arr = stage_arr
         self.part_name = part_name
@@ -155,9 +155,9 @@ class Pipeline:
                 print(json.dumps(curr_dict, indent=2))
 
         if self.is_query:
-            output_dict[DOCID_FIELD] = input_dict['query_id']
+            output_dict[DOCID_FIELD] = input_dict[QUERY_ID_FIELD]
         else:
-            output_dict[DOCID_FIELD] = input_dict['doc_id']
+            output_dict[DOCID_FIELD] = input_dict[DOC_ID_FIELD]
 
         return output_dict
 

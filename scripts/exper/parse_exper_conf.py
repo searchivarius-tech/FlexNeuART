@@ -65,9 +65,18 @@ if entry_id < 0 or entry_id >= len(inp_data):
     print(END_STR)
     sys.exit(0)
 else:
+    experiment = inp_data[entry_id]
+    if 'runId' in experiment:
+        run_id = experiment['runId']
+        if (not isinstance(run_id, str) or not run_id or '\0' in run_id
+                or any(char.isspace() for char in run_id)):
+            sys.stderr.write(f'Experiment {entry_id + 1} requires runId to be a non-empty '
+                             'string without whitespace or NUL characters.\n')
+            print(ERROR_STR)
+            sys.exit(1)
 
     with open_with_default_enc(out_file, 'w') as of:
-        for key, value in inp_data[entry_id].items():
+        for key, value in experiment.items():
             key = replace_chars_nl(str(key))
             if type(value) == bool:
                 value = int(value)

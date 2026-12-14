@@ -13,8 +13,9 @@ ir_datasets
 
 pyjnius
 
-torch
-torchtext
+# PyTorch 2.2.2 provides the Intel macOS wheels.
+torch==2.2.2; sys_platform == "darwin" and platform_machine == "x86_64"
+torch; sys_platform != "darwin" or platform_machine != "x86_64"
 
 transformers
 spacy
@@ -22,7 +23,9 @@ sentence-transformers
 sentencepiece
 krovetzstemmer
 
-numpy
+# The Intel macOS PyTorch wheel was built against NumPy 1.x.
+numpy<2; sys_platform == "darwin" and platform_machine == "x86_64"
+numpy; sys_platform != "darwin" or platform_machine != "x86_64"
 
 # we don't support more recent versions.
 thrift==0.13.0
@@ -43,3 +46,8 @@ ujson
 wandb
 
 mtasklite
+
+# Collection resource publishing
+PyYAML>=6
+huggingface_hub>=0.26
+boto3

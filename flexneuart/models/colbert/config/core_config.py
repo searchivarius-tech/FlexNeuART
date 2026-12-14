@@ -10,7 +10,7 @@ from typing import Any
 from dataclasses import dataclass, fields
 
 
-@dataclass
+@dataclass(frozen=True)
 class DefaultVal:
     val: Any
 

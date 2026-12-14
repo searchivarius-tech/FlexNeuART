@@ -47,6 +47,7 @@ rm -f scripts.tar.gz
 tar cvfzh scripts.tar.gz \
   exper/sample_exper_desc/one_feat.model \
   data_convert/ir_datasets/sample_configs/* \
+  resources/README.md \
   data/stopwords.txt \
   bin/* \
   lib/RankLib.jar \

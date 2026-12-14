@@ -18,7 +18,8 @@ from flexneuart.io.utils import FileWrapper
 from flexneuart.io import open_with_default_enc
 from typing import List, Tuple
 
-FAKE_RUN_ID = "fake_run"
+DEFAULT_RUN_ID = "default_run_id"
+FAKE_RUN_ID = DEFAULT_RUN_ID
 
 
 def gen_run_entry_str(query_id, doc_id, rank, score, run_id):
@@ -71,7 +72,7 @@ def get_sorted_scores_from_score_dict(query_run_dict) -> List[Tuple[str, float]]
     return list(sorted(query_run_dict.items(), key=lambda x: (x[1], x[0]), reverse=True))
 
 
-def write_run_dict(run_dict, file_name, run_id=FAKE_RUN_ID):
+def write_run_dict(run_dict, file_name, run_id=DEFAULT_RUN_ID):
     """Write a dictionary-stored run to a file. The input
        is actually a dictionary of dictinoary. The outer
        dictionary is a set of query-specific results
@@ -83,6 +84,10 @@ def write_run_dict(run_dict, file_name, run_id=FAKE_RUN_ID):
     :param file_name:  an output file name
     :param run_id:     a run ID to use
     """
+    run_id = str(run_id)
+    if not run_id or any(char.isspace() for char in run_id) or '\0' in run_id:
+        raise ValueError('run_id must be non-empty and contain no whitespace or NUL characters')
+
     with FileWrapper(file_name, 'w') as runfile:
         for qid in run_dict:
             scores = get_sorted_scores_from_score_dict(run_dict[qid])
