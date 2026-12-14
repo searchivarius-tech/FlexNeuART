@@ -93,7 +93,7 @@ This repository includes Codex skills for common collection workflows.
 ## Acknowledgements
 
 For neural network training FlexNeuART incorporates
-a substantially re-worked variant of CEDR ([MacAvaney et al' 2019](https://github.com/Georgetown-IR-Lab/cedr)).
+a substantially re-worked **and expanded** variant of CEDR ([MacAvaney et al' 2019](https://github.com/Georgetown-IR-Lab/cedr)).
 
 
 
