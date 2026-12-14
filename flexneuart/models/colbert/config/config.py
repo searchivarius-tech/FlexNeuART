@@ -1,20 +1,5 @@
-"""
-    Code taken from ColBERT (new_api branch), which is distributed under Apache-compatible MIT license.
+"""Compatibility imports for flexneucore.models.colbert.config.config."""
+from flexneucore.models.colbert.config.config import *
+from flexneuart.models._compat import legacy_getattr
 
-    https://github.com/stanford-futuredata/ColBERT/tree/new_api/colbert
-"""
-from dataclasses import dataclass
-
-from .base_config import BaseConfig
-from .settings import *
-
-
-@dataclass
-class RunConfig(BaseConfig, RunSettings):
-    pass
-
-
-@dataclass
-class ColBERTConfig(RunSettings, ResourceSettings, DocSettings, QuerySettings, TrainingSettings,
-                    IndexingSettings, SearchSettings, BaseConfig):
-    pass
+__getattr__ = legacy_getattr(__name__)

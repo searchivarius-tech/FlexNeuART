@@ -16,7 +16,7 @@
 import torch
 import os
 import inspect
-from typing import List
+from flexneucore.models.base import BaseModel
 
 from flexneuart.config import DEVICE_CPU
 from flexneuart.models import model_registry
@@ -52,54 +52,6 @@ def get_model_param_dict(args, model_class):
                 raise Exception(f'{model_class} does not have parameter {param_name}, but it is provided via arguments!')
 
     return param_dict
-
-
-"""The base class for *ALL* models."""
-class BaseModel(torch.nn.Module):
-
-    def __init__(self):
-        super().__init__()
-
-    @staticmethod
-    def pre_init(model_param_dict):
-        """A pre-constructor (pre_init) function
-          that takes all the parameters an processes them as necessary. 
-
-          By default, it just returns the unmodified parameter dictionary.
-
-          This *MUST* be static method, which doesn't have access to the self variable,
-          which should not exist at the moment of the call.
-
-        :param model_param_dict:
-        :return:
-        """
-        return model_param_dict
-
-
-    def bert_param_names(self):
-        """
-        :return: for BERT-based models, it returns a set of parameters related to the main BERT-encoder.
-                 for other models, we should return an empty set.
-        """
-        return set([])
-
-    def featurize(self, max_query_len : int, max_doc_len : int,
-                        query_texts : List[str],
-                        doc_texts : List[str]) -> tuple:
-        """
-        "Featurizes" input. Convert input queries and texts to a set of features,
-        which are compatible to the model's forward function.
-
-        **ATTENTION!!!** This function *MUST* itself create a batch
-        b/c training code does not use a standard PyTorch loader!
-
-        :param max_query_len: max query length (in characters)
-        :param max_doc_len:   max doc length (in characters)
-        :param query_texts: an array of query texts
-        :param doc_texts:   an array of documen texts
-        :return: a tuple with batchified input.
-        """
-        raise NotImplementedError
 
 
 class ModelSerializer:

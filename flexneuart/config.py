@@ -33,7 +33,7 @@ import sys
 import os
 
 # This must be a tuple of ints
-MIN_PYTHON_VERSION=(3, 6)
+MIN_PYTHON_VERSION=(3, 10)
 
 SPACY_MODEL = 'en_core_web_sm'
 
