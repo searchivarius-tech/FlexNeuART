@@ -241,7 +241,7 @@ def create_lucene_index_explicit_subdirs(input_data_dir,
     JLuceneIndexer.createLuceneIndex(input_data_dir,
                                      ','.join(subdir_list), datafile_name,
                                      output_dir_name,
-                                     index_field_name, exact_match,
+                                     index_field_name, exact_match, False,  # ignoreMissingField
                                      max_num_rec)
 
 

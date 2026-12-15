@@ -29,6 +29,23 @@ import edu.cmu.lti.oaqa.flexneuart.utils.Const;
  *
  */
 public class DistanceFunctions {
+  /** Normalize a freshly decoded embedding in place, leaving zero vectors unchanged. */
+  public static void normalizeL2(float[] values) {
+    double sum = 0;
+    for (float value : values) {
+      sum += (double) value * value;
+    }
+    if (sum == 0) return;
+    double norm = Math.sqrt(sum);
+    for (int i = 0; i < values.length; i++) {
+      values[i] = (float) (values[i] / norm);
+    }
+  }
+
+  public static void normalizeL2(TrulySparseVector vector) {
+    normalizeL2(vector.mVals);
+  }
+
   public static final int LCS_LIKE_QTY = 3;
   public static final int EMD_LIKE_QTY = 4;
 

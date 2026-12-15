@@ -37,7 +37,7 @@ Develop & maintain a (relatively) light-weight modular middleware useful primari
 * SOTA neural ([PARADE, BERT FirstP/MaxP/Sum, Longformer, COLBERT (re-ranking), dot-product Senence BERT models](flexneuart/models/README.md)) and non-neural models (multi-field BM25, IBM Model 1).
 * Multi-GPU training **and** inference with out-of-the box support for ensembling
 * Basic experimentation framework (+LETOR)
-* Python API to use retrievers and rankers as well as to access indexed data.
+* Python API to use retrievers and rankers with [dense and sparse vectors](flexneuart/io/vectors.md) and to access indexed data.
 
 
 ## Installing from a checkout

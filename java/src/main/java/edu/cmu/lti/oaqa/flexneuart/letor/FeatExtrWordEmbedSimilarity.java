@@ -79,7 +79,7 @@ public class FeatExtrWordEmbedSimilarity extends SingleFieldInnerProdFeatExtract
     // note we use query embeddings here
     return new VectorWrapper(mQueryEmbed.getDocAverage(e, mSimilObj, mFieldIndex, 
                             mUseIDFWeight, 
-                            true /* normalize vectors!!!*/ ));
+                            mUseL2Norm ));
   }
   
   @Override
@@ -87,7 +87,7 @@ public class FeatExtrWordEmbedSimilarity extends SingleFieldInnerProdFeatExtract
     // note that we use document embeddings here
     return new VectorWrapper(mDocEmbed.getDocAverage(e, mSimilObj, mFieldIndex, 
                             mUseIDFWeight, 
-                            true /* normalize vectors!!!*/ ));
+                            mUseL2Norm ));
   }  
 
   @Override

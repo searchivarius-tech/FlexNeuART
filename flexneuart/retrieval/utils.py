@@ -16,6 +16,7 @@
 from jnius import autoclass
 
 from flexneuart.config import DOCID_FIELD
+from flexneuart.io.pack import pack_vector
 
 JHashMap = autoclass('java.util.HashMap')
 DataEntryFields = autoclass('edu.cmu.lti.oaqa.flexneuart.utils.DataEntryFields')
@@ -41,7 +42,7 @@ def query_dict_to_dataentry_fields(query_dict, default_query_id=None):
     """Convert a query dictionary object to an internal frame work object of the type
        DataEntryFields.
 
-       LIMITATION: Currently, no binary values or string arrays are supported.
+       Values may be strings, integers, floats, DenseVector, SparseVector or packed bytes.
 
     :param query_dict:          query key-value dictionary that may or may not have the query/doc ID
     :param default_query_id:    a default query ID to use if query_dict has none.
@@ -53,7 +54,7 @@ def query_dict_to_dataentry_fields(query_dict, default_query_id=None):
     else:
         qid = default_query_id
         if qid is None:
-            raise Exception('Specify either a default query ID or provide it as a value of {DOCID_FIELD} field')
+            raise Exception(f'Specify either a default query ID or provide it as a value of {DOCID_FIELD} field')
 
     res = DataEntryFields(qid)
 
@@ -66,7 +67,7 @@ def query_dict_to_dataentry_fields(query_dict, default_query_id=None):
             elif type(v) == float:
                 res.setFloat(str(k), v)
             else:
-                raise Exception('Unsupported type %s, supported types are str, int, float' % str(type(v)))
+                res.setBinary(str(k), pack_vector(v))
 
 
     return res

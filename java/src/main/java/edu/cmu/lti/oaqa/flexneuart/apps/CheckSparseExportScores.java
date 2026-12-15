@@ -190,7 +190,8 @@ public class CheckSparseExportScores {
             DenseVector featVect = res.get(did);
             float featBasedVal = (float) compWeights.dot(featVect);
 
-            boolean isDiff = Math.abs(innerProdVal - featBasedVal) > args.mEpsDiff;
+            boolean isDiff = !Float.isFinite(innerProdVal) || !Float.isFinite(featBasedVal)
+                || Math.abs(innerProdVal - featBasedVal) > args.mEpsDiff;
             compQty++;
             diffQty += isDiff ? 1 : 0;
 
