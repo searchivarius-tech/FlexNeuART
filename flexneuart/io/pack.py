@@ -14,8 +14,12 @@
 #  limitations under the License.
 #
 import struct
-import torch
+from collections.abc import Mapping
+from numbers import Integral
+
 import bson
+
+from flexneuart.config import DOCID_FIELD, MAX_INT32
 
 
 # '<' stands for Little-endian
@@ -25,23 +29,23 @@ PACKED_TYPE_SPARSE = 1
 
 
 def dense_vect_pack_mask(dim):
-    """Generate a packing masking for an integer + floating point array (little endian layout).
+    """Generate a packing mask for an integer + floating point array (little endian layout).
 
     :param dim:     dimensionality
     :return:        packing mask
     """
     # The endianness mark applies to the whole string (Python docs are unclear about this, but we checked this out
     # using real examples)
-    return f'{ENDIANNES_TYPE}I' + ''.join(['f'] * dim)
+    return f'{ENDIANNES_TYPE}I{dim}f'
 
 
 def pack_dense_batch(data):
-    """Pack a bach of dense vectors.
+    """Pack a batch of dense vectors.
 
     :param data: a PyTorch tensor or a numpy 2d array
     :return: a list of byte arrays where each array represents one dense vector
     """
-    if type(data) == torch.Tensor:
+    if hasattr(data, 'cpu'):
         data = data.cpu()
     bqty, dim = data.shape
 
@@ -49,17 +53,93 @@ def pack_dense_batch(data):
 
     return [struct.pack(mask, PACKED_TYPE_DENSE, *list(data[i])) for i in range(bqty)]
 
+
+class DenseVector:
+    """A packed, unnormalized 1-D embedding for queries and binary records."""
+
+    def __init__(self, values):
+        if isinstance(values, (str, bytes, Mapping)) or getattr(values, 'ndim', 1) != 1:
+            raise ValueError('Expected a one-dimensional dense vector')
+        if hasattr(values, 'tolist'):
+            values = values.tolist()
+        if len(values) == 0:
+            raise ValueError('Dense vectors cannot be empty')
+        try:
+            self.packed = struct.pack(dense_vect_pack_mask(len(values)), PACKED_TYPE_DENSE, *values)
+        except struct.error as exc:
+            raise ValueError('Expected a one-dimensional sequence of numbers') from exc
+
+
 def pack_sparse_vect(vect):
-    """Pack the sparse vector that comes in as a
+    """Pack a mapping, sequence of (id, value) pairs or flat alternating IDs and values."""
+    if isinstance(vect, Mapping):
+        pairs = vect.items()
+    else:
+        entries = list(vect)
+        if entries and not isinstance(entries[0], (tuple, list)):
+            if len(entries) % 2:
+                raise ValueError('Expected alternating sparse IDs and values')
+            pairs = zip(entries[::2], entries[1::2])
+        else:
+            pairs = entries
 
-    :param vect: tuple or list containing alternating integer ids and float values.
-    :return:  a packed byte sequence
-    """
-    dim = len(vect) // 2
-    assert dim * 2 == len(vect)
-    mask = f'{ENDIANNES_TYPE}II' + ''.join(['If'] * dim)
+    by_id = {}
+    for idx, value in pairs:
+        if isinstance(idx, bool) or not isinstance(idx, Integral) or not 0 <= idx <= MAX_INT32:
+            raise ValueError(f'Invalid sparse coordinate ID: {idx!r}')
+        if idx in by_id:
+            raise ValueError(f'Duplicate sparse coordinate ID: {idx}')
+        by_id[idx] = value
 
-    return struct.pack(mask, PACKED_TYPE_SPARSE, dim, *(vect))
+    # Java computes sparse dot products by merging two sorted ID sequences.
+    result = bytearray(struct.pack('<II', PACKED_TYPE_SPARSE, len(by_id)))
+    for idx in sorted(by_id):
+        result.extend(struct.pack('<If', idx, by_id[idx]))
+    return bytes(result)
+
+
+class SparseVector:
+    """A packed, unnormalized sparse embedding with strictly increasing IDs."""
+
+    def __init__(self, values):
+        self.packed = pack_sparse_vect(values)
+
+
+def pack_vector(value):
+    """Return a vector's binary payload, also accepting already packed bytes."""
+    if isinstance(value, (DenseVector, SparseVector)):
+        return value.packed
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value)
+    raise TypeError(f'Expected DenseVector, SparseVector or binary data, got {type(value)}')
+
+
+def unpack_dense_vect(data):
+    """Decode a packed dense vector to a list of floats."""
+    if len(data) < 8 or len(data) % 4 or unpack_int(data[:4]) != PACKED_TYPE_DENSE:
+        raise ValueError('Invalid packed dense vector')
+    return list(struct.unpack_from(f'<{len(data) // 4 - 1}f', data, 4))
+
+
+def unpack_sparse_vect(data):
+    """Decode a packed sparse vector to a dictionary of coordinate weights."""
+    if (len(data) < 8 or unpack_int(data[:4]) != PACKED_TYPE_SPARSE
+            or len(data) != 8 + 8 * unpack_int(data[4:8])):
+        raise ValueError('Invalid packed sparse vector')
+    result = {}
+    for idx, value in struct.iter_unpack('<If', data[8:]):
+        if idx > MAX_INT32 or idx in result:
+            raise ValueError(f'Invalid or duplicate sparse coordinate ID: {idx}')
+        result[idx] = value
+    return result
+
+
+def write_vector_record(record, out_file):
+    """Write DOCNO and named binary fields to QuestionFields.bin or AnswerFields.bin."""
+    if not isinstance(record.get(DOCID_FIELD), str):
+        raise ValueError(f'Expected a string {DOCID_FIELD}')
+    fields = {key: pack_vector(value) for key, value in record.items() if key != DOCID_FIELD}
+    write_json_to_bin({DOCID_FIELD: record[DOCID_FIELD], **fields}, out_file)
 
 
 def unpack_int(b):

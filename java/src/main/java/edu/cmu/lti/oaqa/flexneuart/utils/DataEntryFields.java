@@ -53,7 +53,7 @@ public class DataEntryFields {
   void setFloat(String fieldName, Float value) {
     mObjDict.put(fieldName, value);
   }
-  void setBinary(String fieldName, byte [] value) {
+  public void setBinary(String fieldName, byte [] value) {
     mObjDict.put(fieldName, value);
   }
   void setStringArray(String fieldName, String[] value) {

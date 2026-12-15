@@ -24,6 +24,30 @@ import edu.cmu.lti.oaqa.flexneuart.simil_func.TrulySparseVector;
 
 public class SparseCosineTest {
   @Test
+  public void testNormalizeEmbeddings() {
+    for (float scale : new float[] {1, 1e-30f, 1e30f}) {
+      float[] dense = {3 * scale, -4 * scale};
+      TrulySparseVector sparse = new TrulySparseVector(2);
+      sparse.mIDs[0] = 3;
+      sparse.mIDs[1] = 90;
+      System.arraycopy(dense, 0, sparse.mVals, 0, 2);
+      DistanceFunctions.normalizeL2(dense);
+      DistanceFunctions.normalizeL2(sparse);
+      assertArrayEquals(new float[] {0.6f, -0.8f}, dense, 1e-6f);
+      assertArrayEquals(dense, sparse.mVals, 0f);
+      assertArrayEquals(new int[] {3, 90}, sparse.mIDs);
+      assertEquals(1, DistanceFunctions.compScalar(sparse, sparse), 1e-6);
+    }
+
+    float[] zeros = {0, 0};
+    DistanceFunctions.normalizeL2(zeros);
+    assertArrayEquals(new float[] {0, 0}, zeros, 0f);
+    TrulySparseVector empty = new TrulySparseVector(0);
+    DistanceFunctions.normalizeL2(empty);
+    assertEquals(0, DistanceFunctions.compScalar(empty, empty), 0f);
+  }
+
+  @Test
   public void test1() throws Exception {
     // a quick stupid test of the norm
     TrulySparseVector tmp1 = new TrulySparseVector(10);

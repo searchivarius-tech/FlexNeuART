@@ -68,12 +68,20 @@ public class FeatExtrSparseDocEmbedDotProdSimilarity extends SingleFieldInnerPro
     return this.getClass().getName();
   }
   
+  private TrulySparseVector decodeVector(byte[] data) {
+    TrulySparseVector vector = BinReadWriteUtils.readPackedSparsedVector(data);
+    if (mNormalize) DistanceFunctions.normalizeL2(vector);
+    return vector;
+  }
+
+  @Override
   public VectorWrapper getFeatInnerProdQueryVector(byte[] query) throws Exception {
-    return new VectorWrapper(BinReadWriteUtils.readPackedSparsedVector(query));
+    return new VectorWrapper(decodeVector(query));
   }
   
+  @Override
   public VectorWrapper getFeatInnerProdDocVector(byte[] doc) throws Exception {
-    return new VectorWrapper(BinReadWriteUtils.readPackedSparsedVector(doc));
+    return new VectorWrapper(decodeVector(doc));
   }
 
   @Override
@@ -89,18 +97,17 @@ public class FeatExtrSparseDocEmbedDotProdSimilarity extends SingleFieldInnerPro
       throw new Exception("Empty query data isn't permissible for extractor: " + EXTR_TYPE + " query ID: " + queryId);
     }
     
-    TrulySparseVector queryVect = BinReadWriteUtils.readPackedSparsedVector(queryEntry);
+    TrulySparseVector queryVect = decodeVector(queryEntry);
 
     for (CandidateEntry e : cands) {
-      TrulySparseVector docVec = BinReadWriteUtils.readPackedSparsedVector(mFieldIndex.getDocEntryBinary(e.mDocId));
+      TrulySparseVector docVec = decodeVector(mFieldIndex.getDocEntryBinary(e.mDocId));
       
       DenseVector v = res.get(e.mDocId);
       if (v == null) {
         throw new Exception(String.format("Bug, cannot retrieve a vector for docId '%s' from the result set", 
                                           e.mDocId));
       }
-      float val = mNormalize ?  DistanceFunctions.compNormScalar(queryVect, docVec) :
-                                DistanceFunctions.compScalar(queryVect, docVec);
+      float val = DistanceFunctions.compScalar(queryVect, docVec);
       
       v.set(0, val);
     }
