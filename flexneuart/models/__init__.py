@@ -13,3 +13,9 @@ from flexneuart.models import vanilla_bert_standard, \
                             colbert, \
                             experimental
 
+
+# Importing the compatibility modules above registers the built-in classes in Core.
+# Keep FlexNeuART's registry for custom registrations made through its public decorator.
+from flexneucore.models import model_registry as _core_registry
+
+model_registry.registered.update(_core_registry.registered)

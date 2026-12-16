@@ -17,6 +17,7 @@ pyjnius
 torch==2.2.2; sys_platform == "darwin" and platform_machine == "x86_64"
 torch; sys_platform != "darwin" or platform_machine != "x86_64"
 
+flexneucore>=0.1.0,<0.2
 transformers
 spacy
 sentence-transformers

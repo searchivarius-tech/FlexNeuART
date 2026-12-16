@@ -90,10 +90,23 @@ This repository includes Codex skills for common collection workflows.
 - Train a neural ranker on a CEDR export. [Neural model training](.agents/skills/flexneuart-train-neural-model/SKILL.md)
 - Scan a collection and draft a publishing spec for Hugging Face and Cloudflare R2. [Collection publishing spec](.agents/skills/flexneuart-collection-spec/SKILL.md)
 
+## Check native checkpoint compatibility
+
+This check trains tiny CPU rankers using both the pre-migration and current
+FlexNeuART training entry points. It verifies that native checkpoints and their
+raw scores agree in both directions, and that the legacy ColBERT configuration
+can still be loaded. Use a checkout of commit `9a8742e9` and a separate Python
+environment without FlexNeuCORE for the baseline. Both environments need the
+training dependencies. The check is offline once those dependencies are installed.
+
+```sh
+python scripts/train_nn/check_core_migration.py \
+  --old-checkout /path/to/baseline-flexneuart \
+  --old-python /path/to/baseline-venv/bin/python \
+  --new-python /path/to/migrated-venv/bin/python
+```
+
 ## Acknowledgements
 
 For neural network training FlexNeuART incorporates
 a substantially re-worked **and expanded** variant of CEDR ([MacAvaney et al' 2019](https://github.com/Georgetown-IR-Lab/cedr)).
-
-
-

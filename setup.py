@@ -46,7 +46,7 @@ setup(
     name=ROOT_DIR_NAME,
     version=__version__,
     description='FlexNeuART (flex-noo-art) is a Flexible classic and NeurAl Retrieval Toolkit',
-    python_requires='>=3.6',
+    python_requires='>=3.10',
     author="Leonid Boytsov",
     author_email="leo@boytsov.info",
     long_description=(PROJECT_ROOT / "README.md").read_text(encoding="utf-8"),
