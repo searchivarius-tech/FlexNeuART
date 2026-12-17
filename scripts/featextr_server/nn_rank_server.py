@@ -14,13 +14,15 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 #
-import sys
 import argparse
+import json
+from pathlib import Path
+from threading import Lock
+
 import torch
 
 from flexneuart.config import DEFAULT_VAL_BATCH_SIZE
 
-from flexneuart.models.train.amp import get_amp_processors
 from flexneuart.models.utils import add_model_init_basic_args
 from flexneuart.models.base import ModelSerializer
 
@@ -30,8 +32,29 @@ from flexneuart.featextr_server.python_generated.protocol.ExternalScorer import 
 from flexneuart.featextr_server.base import BaseQueryHandler, start_query_server
 
 
-from flexneuart.models.train.batch_obj import BatchObject
 from flexneuart.models.train.batching import BatchingValidationGroupByQuery
+
+
+def load_scoring_model(path):
+    if not path.is_dir():
+        holder = ModelSerializer.load_all(str(path))
+        return (holder.model, None), holder.max_query_len, holder.max_doc_len
+
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    config = json.loads((path / 'config.json').read_text(encoding='utf-8'))
+    if config.get('model_type') != 'flexneucore_ranker':
+        raise ValueError('expected a local FlexNeuCORE Hugging Face export')
+    max_query_len = config.get('max_query_len')
+    max_doc_len = config.get('max_doc_len')
+    if any(type(length) is not int for length in (max_query_len, max_doc_len)):
+        raise ValueError('expected integer query/document length limits in config.json')
+
+    settings = dict(local_files_only=True, trust_remote_code=True)
+    tokenizer = AutoTokenizer.from_pretrained(str(path), **settings)
+    model = AutoModelForSequenceClassification.from_pretrained(str(path), **settings)
+    return (model, tokenizer), max_query_len, max_doc_len
+
 
 # Candidate score weights cannot be used as of right now unfortunately
 class RankQueryHandler(BaseQueryHandler):
@@ -48,7 +71,7 @@ class RankQueryHandler(BaseQueryHandler):
         super().__init__(exclusive=exclusive)
 
         self.debug_print = debug_print
-        self.batch_size = batch_size
+        self.batch_size = max(1, batch_size)
 
         self.amp = amp
         self.do_lower_case = not keep_case
@@ -61,7 +84,9 @@ class RankQueryHandler(BaseQueryHandler):
         print('Maximum query/document len %d/%d device: %s' % (self.max_query_len, self.max_doc_len, self.device_name))
 
         self.model_list = model_list
-        for model in self.model_list:
+        # Fast tokenizers can change their padding and truncation settings during a call.
+        self.tokenizer_lock = Lock()
+        for model, _ in self.model_list:
             model.to(self.device_name)
             # need to be in the eval mode
             model.eval()
@@ -80,6 +105,29 @@ class RankQueryHandler(BaseQueryHandler):
 
         return self.compute_scores_from_raw_override(query_raw, docs_raw)
 
+    def score_batches(self, model, tokenizer, query_data, doc_data, run):
+        if tokenizer is None:
+            iter_val = BatchingValidationGroupByQuery(batch_size=self.batch_size,
+                                                      dataset=(query_data, doc_data),
+                                                      model=model,
+                                                      max_query_len=self.max_query_len,
+                                                      max_doc_len=self.max_doc_len,
+                                                      run=run)
+            for batch in iter_val():
+                batch.to(self.device_name)
+                yield batch.doc_ids, model(*batch.features)
+            return
+
+        query_text, = query_data.values()
+        doc_ids = list(doc_data)
+        for offset in range(0, len(doc_ids), self.batch_size):
+            batch_ids = doc_ids[offset:offset + self.batch_size]
+            pairs = [(query_text, doc_data[doc_id]) for doc_id in batch_ids]
+            with self.tokenizer_lock:
+                features = tokenizer(pairs, padding=True, truncation=True, return_tensors='pt')
+            logits = model(**features.to(self.device_name)).logits
+            yield batch_ids, logits[:, 0]
+
     def compute_scores_from_raw_override(self, query, docs):
         print('Processing query:', query.id, query.text, '# of docs: ', len(docs))
 
@@ -95,37 +143,14 @@ class RankQueryHandler(BaseQueryHandler):
         # Initialize the return dictionary: for each document ID, a zero-element array of the size # of models.
         sample_ret = {e.id : [0.] * model_qty for e in docs}
 
-        auto_cast_class, _ = get_amp_processors(self.amp)
-
         if doc_data:
-
-            # based on the code from run_model function (train_model.py)
-            data_set = query_data, doc_data
-            # must disable gradient computation to greatly reduce memory requirements and speed up things
             with torch.no_grad():
-                for model_id, model in enumerate(self.model_list):
-                    iter_val = BatchingValidationGroupByQuery(batch_size=self.batch_size,
-                                                              dataset=data_set,
-                                                              model=model,
-                                                              max_query_len=self.max_query_len,
-                                                              max_doc_len=self.max_doc_len,
-                                                              run=run)
-
-                    for batch in iter_val():
-                        batch: BatchObject = batch
-                        batch.to(self.device_name)
-                        model_scores = model(*batch.features)
-                        assert len(model_scores) == len(batch)
-                        #scores = model_scores + batch.cand_scores * self.cand_score_weight
-                        scores = model_scores
-                        # tolist() works much faster compared to extracting scores one by one using .item()
-                        scores = scores.tolist()
-
-                        for qid, did, score in zip(batch.query_ids, batch.doc_ids, scores):
+                for model_id, (model, tokenizer) in enumerate(self.model_list):
+                    for doc_ids, scores in self.score_batches(model, tokenizer, query_data, doc_data, run):
+                        assert len(scores) == len(doc_ids)
+                        for did, score in zip(doc_ids, scores.tolist()):
                             if self.debug_print:
                                 print('model id:', model_id, 'score & doc. id:', score, did, doc_data[did])
-
-                            assert did in sample_ret, f'Bug: missing document ID: {did} in the result set.'
                             sample_ret[did][model_id] = score
 
         if self.debug_print:
@@ -137,7 +162,8 @@ class RankQueryHandler(BaseQueryHandler):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='A ranking server.')
 
-    add_model_init_basic_args(parser, add_device_name=True, add_init_model_weights=False, mult_model=True)
+    add_model_init_basic_args(parser, add_device_name=True, add_init_model_weights=False, mult_model=True,
+                              model_list_help='legacy checkpoint files or trusted local FlexNeuCORE export directories')
 
     parser.add_argument('--debug_print', action='store_true',
                         help='Provide debug output')
@@ -170,40 +196,23 @@ if __name__ == '__main__':
     print(args)
 
     model_list = []
+    lengths = None
+    for name in args.init_model_list:
+        print('Loading model from:', name)
+        try:
+            scoring_model, max_query_len, max_doc_len = load_scoring_model(Path(name))
+        except Exception as exc:
+            parser.exit(1, f'Error loading model {name}: {exc}\n')
 
-    assert(args.init_model_list is not None and type(args.init_model_list) == list)
+        model_lengths = (max_query_len, max_doc_len)
+        if lengths is None:
+            lengths = model_lengths
+        elif lengths != model_lengths:
+            parser.exit(1, f'Inconsistent query/document length limits for model {name}: '
+                           f'expected {lengths}, got {model_lengths}\n')
+        model_list.append(scoring_model)
 
-    model_list = []
-
-    all_max_query_len = None
-    all_max_doc_len = None
-
-    if args.init_model_list is not None:
-        for fname in args.init_model_list:
-
-            print('Loading model from:', fname)
-
-            model_holder = ModelSerializer.load_all(fname)
-
-            if all_max_doc_len is None:
-                all_max_doc_len = model_holder.max_doc_len
-                all_max_query_len = model_holder.max_query_len
-            else:
-                if all_max_doc_len != model_holder.max_doc_len:
-                    print(f'Inconsistent max. doc len, previous value {all_max_doc_len} '
-                          f'model {fname} has: {model_holder.max_doc_len}')
-                    sys.exit(1)
-                if all_max_query_len != model_holder.max_query_len:
-                    print(f'Inconsistent max. query len, previous value {all_max_query_len} '
-                          f'model {fname} has: {model_holder.max_query_len}')
-                    sys.exit(1)
-
-            model_list.append(model_holder.model)
-    else:
-        print('Specify model files: --init_model_list')
-        sys.exit(1)
-
-
+    all_max_query_len, all_max_doc_len = lengths
     print(f'Max query/document lengths: {all_max_query_len}/{all_max_doc_len}, keep case? {args.keep_case}')
 
 

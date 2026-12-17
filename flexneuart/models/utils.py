@@ -14,7 +14,8 @@ from flexneuart.models._compat import legacy_getattr
 __getattr__ = legacy_getattr(__name__)
 
 
-def add_model_init_basic_args(parser, add_device_name, add_init_model_weights, mult_model):
+def add_model_init_basic_args(parser, add_device_name, add_init_model_weights, mult_model,
+                              model_list_help='previously serialized models'):
     parser.add_argument('--amp', action='store_true',
                         help="Use automatic mixed-precision")
 
@@ -40,7 +41,7 @@ def add_model_init_basic_args(parser, add_device_name, add_init_model_weights, m
         parser.add_argument('--init_model_list',
                             metavar='serialized models',
                             required=True,
-                            help='previously serialized models',
+                            help=model_list_help,
                             type=str,
                             nargs='+',
                             default=None)
