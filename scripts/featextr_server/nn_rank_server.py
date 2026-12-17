@@ -35,16 +35,25 @@ from flexneuart.featextr_server.base import BaseQueryHandler, start_query_server
 from flexneuart.models.train.batching import BatchingValidationGroupByQuery
 
 
-def load_scoring_model(path):
+def load_scoring_model(name):
+    path = Path(name).expanduser()
     if not path.is_dir():
-        holder = ModelSerializer.load_all(str(path))
-        return (holder.model, None), holder.max_query_len, holder.max_doc_len
+        if path.exists() or path.is_symlink():
+            holder = ModelSerializer.load_all(str(path))
+            return (holder.model, None), holder.max_query_len, holder.max_doc_len
+
+        # Reserve owner/name for Hub IDs when no local entry exists.
+        if path.is_absolute() or name.startswith(('./', '../')) or name.count('/') != 1 or len(path.parts) != 2:
+            raise FileNotFoundError(f'No local checkpoint at {path}. For a Hub model, use owner/name.')
+        from huggingface_hub import snapshot_download
+
+        path = Path(snapshot_download(repo_id=name, repo_type='model'))
 
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     config = json.loads((path / 'config.json').read_text(encoding='utf-8'))
     if config.get('model_type') != 'flexneucore_ranker':
-        raise ValueError('expected a local FlexNeuCORE Hugging Face export')
+        raise ValueError('expected a FlexNeuCORE Hugging Face export')
     max_query_len = config.get('max_query_len')
     max_doc_len = config.get('max_doc_len')
     if any(type(length) is not int for length in (max_query_len, max_doc_len)):
@@ -162,8 +171,10 @@ class RankQueryHandler(BaseQueryHandler):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='A ranking server.')
 
-    add_model_init_basic_args(parser, add_device_name=True, add_init_model_weights=False, mult_model=True,
-                              model_list_help='legacy checkpoint files or trusted local FlexNeuCORE export directories')
+    add_model_init_basic_args(
+        parser, add_device_name=True, add_init_model_weights=False, mult_model=True,
+        model_list_help='legacy files, local FlexNeuCORE export directories, or trusted Hugging Face owner/name IDs',
+    )
 
     parser.add_argument('--debug_print', action='store_true',
                         help='Provide debug output')
@@ -200,7 +211,7 @@ if __name__ == '__main__':
     for name in args.init_model_list:
         print('Loading model from:', name)
         try:
-            scoring_model, max_query_len, max_doc_len = load_scoring_model(Path(name))
+            scoring_model, max_query_len, max_doc_len = load_scoring_model(name)
         except Exception as exc:
             parser.exit(1, f'Error loading model {name}: {exc}\n')
 
