@@ -1,0 +1,11 @@
+include requirements.txt build_main.sh java/pom.xml
+graft java/src
+graft java/lib
+graft java/testdata
+graft scripts
+
+prune scripts/bin
+exclude scripts/scripts.tar.gz
+exclude flexneuart/resources/jars/*.jar
+exclude flexneuart/resources/extra/scripts.tar.gz
+global-exclude *.py[cod] .DS_Store
