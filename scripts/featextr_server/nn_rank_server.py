@@ -32,6 +32,7 @@ from flexneuart.featextr_server.python_generated.protocol.ExternalScorer import 
 from flexneuart.featextr_server.base import BaseQueryHandler, start_query_server
 
 
+from flexneuart.models.train.amp import get_amp_processors
 from flexneuart.models.train.batching import BatchingValidationGroupByQuery
 
 
@@ -90,6 +91,7 @@ class RankQueryHandler(BaseQueryHandler):
         self.max_query_len = max_query_len
         self.max_doc_len = max_doc_len
         self.device_name = device_name
+        self.autocast, _ = get_amp_processors(self.amp, self.device_name)
         print('Maximum query/document len %d/%d device: %s' % (self.max_query_len, self.max_doc_len, self.device_name))
 
         self.model_list = model_list
@@ -153,7 +155,7 @@ class RankQueryHandler(BaseQueryHandler):
         sample_ret = {e.id : [0.] * model_qty for e in docs}
 
         if doc_data:
-            with torch.no_grad():
+            with torch.no_grad(), self.autocast():
                 for model_id, (model, tokenizer) in enumerate(self.model_list):
                     for doc_ids, scores in self.score_batches(model, tokenizer, query_data, doc_data, run):
                         assert len(scores) == len(doc_ids)

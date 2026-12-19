@@ -58,10 +58,23 @@ class DummyGradScaler:
   we do not have to use different training code.
 
 """
-def get_amp_processors(enabled):
-    if enabled:
-      from torch.cuda.amp import autocast, GradScaler
-      return autocast, GradScaler()
-    else:
-      return DummyAutoCast, DummyGradScaler()
+def get_amp_processors(enabled, device_name="cuda"):
+    """Return an autocast context factory and gradient scaler for the device."""
+    if not enabled:
+        return DummyAutoCast, DummyGradScaler()
+
+    from functools import partial
+    import torch
+
+    device_type = torch.device(device_name).type
+    if device_type not in ("cuda", "mps"):
+        raise ValueError(f"FP16 AMP is supported on CUDA and MPS, got {device_name}")
+
+    # Keep CUDA compatibility with PyTorch versions preceding torch.amp.GradScaler.
+    if device_type == "cuda" and not hasattr(getattr(torch, "amp", None), "GradScaler"):
+        from torch.cuda.amp import autocast, GradScaler
+        return autocast, GradScaler()
+
+    autocast = partial(torch.amp.autocast, device_type=device_type, dtype=torch.float16)
+    return autocast, torch.amp.GradScaler(device_type)
 

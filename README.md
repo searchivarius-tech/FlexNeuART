@@ -54,6 +54,12 @@ uv pip install -e .
 The build compiles the Java code and packages the additional scripts. A build
 failure writes details to `build.log`. Run Python tests separately.
 
+On Apple Silicon, the additional-scripts installer selects the macOS 26.5 SDK
+if installed and `SDKROOT` is unset. This avoids a linker error when compiling
+`trec_eval` with the macOS 27.0 SDK. On macOS, the installer passes the selected
+SDK explicitly to the `trec_eval` compiler and to CMake when building MGIZA.
+Set `SDKROOT` explicitly to use a different SDK.
+
 On Intel macOS, use Python 3.11 or 3.12 and a package index that carries the
 `torch==2.2.2` macOS x86-64 wheel, such as PyPI. This wheel supports CPU execution.
 

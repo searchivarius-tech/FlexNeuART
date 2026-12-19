@@ -232,7 +232,7 @@ def train_iteration(model_holder, device_name,
 
     cand_score_weight = torch.FloatTensor([train_params.cand_score_weight]).to(device_name)
 
-    auto_cast_class, scaler = get_amp_processors(train_params.amp)
+    auto_cast_class, scaler = get_amp_processors(train_params.amp, device_name)
 
     train_sampler = TrainSamplerFixedChunkSize(train_pairs=train_pairs,
                                                neg_qty_per_query=neg_qty_per_query,
@@ -294,7 +294,7 @@ def train_iteration(model_holder, device_name,
                     if sync_qty < sync_qty_target:
                         torch.distributed.barrier()
                         sync_qty += 1
-                        avg_model_params(model, train_params.amp)
+                        avg_model_params(model, train_params.amp, device_name)
 
             batch_id += 1
 
@@ -318,7 +318,7 @@ def train_iteration(model_holder, device_name,
         while sync_qty < sync_qty_target + 1:
             torch.distributed.barrier()
             sync_qty += 1
-            avg_model_params(model, train_params.amp)
+            avg_model_params(model, train_params.amp, device_name)
 
 
     #

@@ -45,7 +45,7 @@ def run_model(model,
              fusing the scores with the candidate provider scores)
     """
 
-    auto_cast_class, _ = get_amp_processors(amp)
+    auto_cast_class, _ = get_amp_processors(amp, device_name)
     rerank_run = {}
 
     clean_memory(device_name)

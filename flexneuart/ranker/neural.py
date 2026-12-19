@@ -143,7 +143,7 @@ class NeuralRanker(BaseRanker):
 
         res = {}
 
-        auto_cast_class, _ = get_amp_processors(self.amp)
+        auto_cast_class, _ = get_amp_processors(self.amp, self.device_name)
 
         with torch.no_grad():
             self.model.eval()

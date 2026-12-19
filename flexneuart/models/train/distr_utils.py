@@ -29,12 +29,12 @@ from multiprocessing import Process
 
 MAIN_PROC_FLAG_ARG= 'is_main_proc'
 
-def avg_model_params(model, amp):
+def avg_model_params(model, amp, device_name="cuda"):
     """
        Average model parameters across all GPUs.
        Set amp to True, to enable automatic mixed-precision.
     """
-    auto_cast_class, scaler = get_amp_processors(amp)
+    auto_cast_class, _ = get_amp_processors(amp, device_name)
 
     with auto_cast_class():
         qty = float(dist.get_world_size())
